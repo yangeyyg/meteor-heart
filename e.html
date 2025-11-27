@@ -1,0 +1,427 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>流星雨爱心代码</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            background: #000;
+            color: white;
+            font-family: Arial;
+            min-height: 100vh;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+        .container { text-align: center; z-index: 10; }
+        h1 { 
+            font-size: 2.5rem; 
+            margin-bottom: 20px; 
+            color: #ff69b4;
+            text-shadow: 0 0 10px rgba(255, 105, 180, 0.7);
+        }
+        .canvas-container {
+            width: 90vw;
+            height: 60vh;
+            margin: 20px 0;
+            border-radius: 10px;
+            overflow: hidden;
+            box-shadow: 0 0 20px rgba(255, 105, 180, 0.3);
+        }
+        canvas { width: 100%; height: 100%; }
+        .controls {
+            display: flex;
+            flex-wrap: wrap;
+            justify-content: center;
+            gap: 10px;
+            margin-top: 20px;
+        }
+        button {
+            background: #ff69b4;
+            color: white;
+            border: none;
+            padding: 8px 15px;
+            border-radius: 20px;
+            cursor: pointer;
+        }
+        .mode { margin-top: 10px; color: #ff8e8e; }
+    </style>
+</head>
+<body>
+    <div class="container">
+        <h1>流星雨爱心代码</h1>
+        <div class="canvas-container">
+            <canvas id="canvas"></canvas>
+        </div>
+        <div class="mode" id="modeIndicator">模式: 旋转爱心</div>
+        <div class="controls">
+            <button id="changeMode">切换模式</button>
+            <button id="changeColor">改变颜色</button>
+        </div>
+    </div>
+
+    <script>
+        const canvas = document.getElementById('canvas');
+        const ctx = canvas.getContext('2d');
+        const modeIndicator = document.getElementById('modeIndicator');
+        
+        function resizeCanvas() {
+            canvas.width = canvas.parentElement.clientWidth;
+            canvas.height = canvas.parentElement.clientHeight;
+        }
+        resizeCanvas();
+        window.addEventListener('resize', resizeCanvas);
+        
+        class Settings {
+            constructor() {
+                this.colors = ['#ff69b4', '#ff6b6b', '#ff8e8e', '#6bffb8', '#6b8cff'];
+                this.colorIndex = 0;
+                this.mode = 0;
+                this.modeNames = ['旋转爱心', '脉动爱心', '双爱心', '破碎爱心'];
+            }
+            nextMode() {
+                this.mode = (this.mode + 1) % this.modeNames.length;
+                modeIndicator.textContent = `模式: ${this.modeNames[this.mode]}`;
+            }
+            nextColor() {
+                this.colorIndex = (this.colorIndex + 1) % this.colors.length;
+            }
+            get color() { return this.colors[this.colorIndex]; }
+        }
+        
+        class ShootingStar {
+            constructor(settings) {
+                this.settings = settings;
+                this.reset();
+                this.speed = Math.random() * 10 + 5;
+                this.length = Math.random() * 50 + 30;
+            }
+            reset() {
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height * 0.3;
+                this.vx = (Math.random() * 3 + 1);
+                this.vy = (Math.random() * 3 + 1);
+                this.alpha = 1;
+            }
+            update() {
+                this.x += this.vx;
+                this.y += this.vy;
+                this.alpha -= 0.01;
+                if (this.x > canvas.width || this.y > canvas.height || this.alpha <= 0) {
+                    this.reset();
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.strokeStyle = this.settings.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.lineWidth = 2;
+                ctx.beginPath();
+                ctx.moveTo(this.x, this.y);
+                ctx.lineTo(this.x - this.length, this.y - this.length/2);
+                ctx.stroke();
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, 3, 0, Math.PI * 2);
+                ctx.fillStyle = '#ffffff';
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        class HeartParticle {
+            constructor(settings) {
+                this.settings = settings;
+                this.x = Math.random() * canvas.width;
+                this.y = Math.random() * canvas.height;
+                this.size = Math.random() * 4 + 2;
+                this.speed = Math.random() * 2 + 1;
+                this.alpha = Math.random() * 0.5 + 0.5;
+                this.isInHeart = false;
+                this.targetX = this.x;
+                this.targetY = this.y;
+                this.oscillation = Math.random() * Math.PI * 2;
+                this.pulsePhase = Math.random() * Math.PI * 2;
+                this.heartIndex = 0;
+            }
+            update(time) {
+                const r = Math.min(canvas.width, canvas.height) * 0.25;
+                switch(this.settings.mode) {
+                    case 0: this.updateRotatingHeart(time, r); break;
+                    case 1: this.updatePulsingHeart(time, r); break;
+                    case 2: this.updateDoubleHeart(time, r); break;
+                    case 3: this.updateBreakingHeart(time, r); break;
+                }
+            }
+            updateRotatingHeart(time, r) {
+                if (!this.isInHeart) {
+                    this.y += this.speed;
+                    if (this.y > canvas.height) {
+                        this.y = 0;
+                        this.x = Math.random() * canvas.width;
+                    }
+                    const px = this.x - canvas.width / 2;
+                    const py = this.y - canvas.height / 2;
+                    const f = Math.pow(px * px + py * py - r * r, 3) - Math.pow(px, 2) * Math.pow(py, 3);
+                    if (f < 0) {
+                        this.isInHeart = true;
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                    }
+                } else {
+                    this.oscillation += 0.05;
+                    const moveX = Math.sin(this.oscillation) * 2;
+                    const moveY = Math.cos(this.oscillation) * 2;
+                    const rotation = time * 0.5;
+                    const rotatedX = (this.targetX - canvas.width/2) * Math.cos(rotation) - 
+                                    (this.targetY - canvas.height/2) * Math.sin(rotation) + canvas.width/2;
+                    const rotatedY = (this.targetX - canvas.width/2) * Math.sin(rotation) + 
+                                    (this.targetY - canvas.height/2) * Math.cos(rotation) + canvas.height/2;
+                    this.x += (rotatedX - this.x) * 0.05 + moveX;
+                    this.y += (rotatedY - this.y) * 0.05 + moveY;
+                    if (Math.random() < 0.005) {
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                    }
+                }
+            }
+            updatePulsingHeart(time, r) {
+                if (!this.isInHeart) {
+                    this.y += this.speed;
+                    if (this.y > canvas.height) {
+                        this.y = 0;
+                        this.x = Math.random() * canvas.width;
+                    }
+                    const px = this.x - canvas.width / 2;
+                    const py = this.y - canvas.height / 2;
+                    const f = Math.pow(px * px + py * py - r * r, 3) - Math.pow(px, 2) * Math.pow(py, 3);
+                    if (f < 0) {
+                        this.isInHeart = true;
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                    }
+                } else {
+                    this.pulsePhase += 0.05;
+                    const pulseScale = 0.9 + 0.1 * Math.sin(this.pulsePhase);
+                    this.oscillation += 0.05;
+                    const moveX = Math.sin(this.oscillation) * 2;
+                    const moveY = Math.cos(this.oscillation) * 2;
+                    const pulseX = canvas.width / 2 + (this.targetX - canvas.width/2) * pulseScale;
+                    const pulseY = canvas.height / 2 + (this.targetY - canvas.height/2) * pulseScale;
+                    this.x += (pulseX - this.x) * 0.05 + moveX;
+                    this.y += (pulseY - this.y) * 0.05 + moveY;
+                    if (Math.random() < 0.005) {
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                    }
+                }
+            }
+            updateDoubleHeart(time, r) {
+                if (!this.isInHeart) {
+                    this.y += this.speed;
+                    if (this.y > canvas.height) {
+                        this.y = 0;
+                        this.x = Math.random() * canvas.width;
+                    }
+                    const px = this.x - canvas.width / 2;
+                    const py = this.y - canvas.height / 2;
+                    const f = Math.pow(px * px + py * py - r * r, 3) - Math.pow(px, 2) * Math.pow(py, 3);
+                    if (f < 0) {
+                        this.isInHeart = true;
+                        this.heartIndex = Math.random() > 0.5 ? 0 : 1;
+                        const angle = Math.random() * Math.PI * 2;
+                        const offsetX = this.heartIndex === 0 ? -r*0.5 : r*0.5;
+                        this.targetX = canvas.width / 2 + offsetX + Math.sin(angle) * r * 0.4;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.4;
+                    }
+                } else {
+                    this.oscillation += 0.05;
+                    const moveX = Math.sin(this.oscillation) * 2;
+                    const moveY = Math.cos(this.oscillation) * 2;
+                    const offsetX = this.heartIndex === 0 ? -r*0.5 : r*0.5;
+                    this.x += (this.targetX - this.x) * 0.05 + moveX;
+                    this.y += (this.targetY - this.y) * 0.05 + moveY;
+                    if (Math.random() < 0.005) {
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + offsetX + Math.sin(angle) * r * 0.4;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.4;
+                    }
+                }
+            }
+            updateBreakingHeart(time, r) {
+                if (!this.isInHeart) {
+                    this.y += this.speed;
+                    if (this.y > canvas.height) {
+                        this.y = 0;
+                        this.x = Math.random() * canvas.width;
+                    }
+                    const px = this.x - canvas.width / 2;
+                    const py = this.y - canvas.height / 2;
+                    const f = Math.pow(px * px + py * py - r * r, 3) - Math.pow(px, 2) * Math.pow(py, 3);
+                    if (f < 0) {
+                        this.isInHeart = true;
+                        const angle = Math.random() * Math.PI * 2;
+                        this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                        this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                    }
+                } else {
+                    if (Math.random() < 0.01) {
+                        this.isInHeart = false;
+                        this.y = 0;
+                        this.x = Math.random() * canvas.width;
+                    } else {
+                        this.oscillation += 0.05;
+                        const moveX = Math.sin(this.oscillation) * 2;
+                        const moveY = Math.cos(this.oscillation) * 2;
+                        this.x += (this.targetX - this.x) * 0.05 + moveX;
+                        this.y += (this.targetY - this.y) * 0.05 + moveY;
+                        if (Math.random() < 0.005) {
+                            const angle = Math.random() * Math.PI * 2;
+                            this.targetX = canvas.width / 2 + Math.sin(angle) * r * 0.8;
+                            this.targetY = canvas.height / 2 + Math.cos(angle) * r * 0.8;
+                        }
+                    }
+                }
+            }
+            draw() {
+                ctx.save();
+                ctx.fillStyle = this.settings.color;
+                ctx.globalAlpha = this.alpha;
+                ctx.beginPath();
+                ctx.arc(this.x, this.y, this.size, 0, Math.PI * 2);
+                ctx.fill();
+                ctx.restore();
+            }
+        }
+        
+        class ParticleSystem {
+            constructor() {
+                this.settings = new Settings();
+                this.heartParticles = [];
+                this.shootingStars = [];
+                this.time = 0;
+                this.init();
+				document.getElementById('changeMode').addEventListener('click', () => this.changeMode());
+				                document.getElementById('changeColor').addEventListener('click', () => this.changeColor());
+				            }
+				            init() {
+				                this.heartParticles = [];
+				                for (let i = 0; i < 200; i++) {
+				                    this.heartParticles.push(new HeartParticle(this.settings));
+				                }
+				                this.shootingStars = [];
+				                for (let i = 0; i < 8; i++) {
+				                    this.shootingStars.push(new ShootingStar(this.settings));
+				                }
+				            }
+				            changeMode() {
+				                this.settings.nextMode();
+				                this.init();
+				            }
+				            changeColor() {
+				                this.settings.nextColor();
+				            }
+				            update() {
+				                this.time += 0.01;
+				                this.heartParticles.forEach(particle => particle.update(this.time));
+				                this.shootingStars.forEach(star => star.update());
+				            }
+				            draw() {
+				                ctx.fillStyle = 'rgba(0, 0, 0, 0.1)';
+				                ctx.fillRect(0, 0, canvas.width, canvas.height);
+				                this.drawHeartOutline();
+				                this.heartParticles.forEach(particle => particle.draw());
+				                this.shootingStars.forEach(star => star.draw());
+				            }
+				            drawHeartOutline() {
+				                const r = Math.min(canvas.width, canvas.height) * 0.25;
+				                const centerX = canvas.width / 2;
+				                const centerY = canvas.height / 2;
+				                ctx.save();
+				                ctx.strokeStyle = this.settings.color;
+				                ctx.lineWidth = 2;
+				                ctx.globalAlpha = 0.3;
+				                switch(this.settings.mode) {
+				                    case 0:
+				                        ctx.beginPath();
+				                        for (let angle = 0; angle < Math.PI * 2; angle += 0.01) {
+				                            const x = 16 * Math.pow(Math.sin(angle), 3);
+				                            const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+				                            const rotatedX = x * Math.cos(this.time) - y * Math.sin(this.time);
+				                            const rotatedY = x * Math.sin(this.time) + y * Math.cos(this.time);
+				                            const scaledX = centerX + rotatedX * r / 16;
+				                            const scaledY = centerY - rotatedY * r / 16;
+				                            if (angle === 0) ctx.moveTo(scaledX, scaledY);
+				                            else ctx.lineTo(scaledX, scaledY);
+				                        }
+				                        ctx.closePath();
+				                        ctx.stroke();
+				                        break;
+				                    case 1:
+				                        const pulseScale = 0.9 + 0.1 * Math.sin(this.time * 3);
+				                        ctx.beginPath();
+				                        for (let angle = 0; angle < Math.PI * 2; angle += 0.01) {
+				                            const x = 16 * Math.pow(Math.sin(angle), 3);
+				                            const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+				                            const scaledX = centerX + x * r / 16 * pulseScale;
+				                            const scaledY = centerY - y * r / 16 * pulseScale;
+				                            if (angle === 0) ctx.moveTo(scaledX, scaledY);
+				                            else ctx.lineTo(scaledX, scaledY);
+				                        }
+				                        ctx.closePath();
+				                        ctx.stroke();
+				                        break;
+				                    case 2:
+				                        for (let i = 0; i < 2; i++) {
+				                            const offsetX = i === 0 ? -r*0.5 : r*0.5;
+				                            ctx.beginPath();
+				                            for (let angle = 0; angle < Math.PI * 2; angle += 0.01) {
+				                                const x = 16 * Math.pow(Math.sin(angle), 3);
+				                                const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+				                                const scaledX = centerX + offsetX + x * r / 16 * 0.6;
+				                                const scaledY = centerY - y * r / 16 * 0.6;
+				                                if (angle === 0) ctx.moveTo(scaledX, scaledY);
+				                                else ctx.lineTo(scaledX, scaledY);
+				                            }
+				                            ctx.closePath();
+				                            ctx.stroke();
+				                        }
+				                        break;
+				                    case 3:
+				                        ctx.beginPath();
+				                        for (let angle = 0; angle < Math.PI * 2; angle += 0.01) {
+				                            const x = 16 * Math.pow(Math.sin(angle), 3);
+				                            const y = 13 * Math.cos(angle) - 5 * Math.cos(2 * angle) - 2 * Math.cos(3 * angle) - Math.cos(4 * angle);
+				                            const randomOffset = Math.sin(angle * 10 + this.time * 5) * 0.1;
+				                            const offsetX = x * (1 + randomOffset);
+				                            const offsetY = y * (1 + randomOffset);
+				                            const scaledX = centerX + offsetX * r / 16;
+				                            const scaledY = centerY - offsetY * r / 16;
+				                            if (angle === 0) ctx.moveTo(scaledX, scaledY);
+				                            else ctx.lineTo(scaledX, scaledY);
+				                        }
+				                        ctx.closePath();
+				                        ctx.stroke();
+				                        break;
+				                }
+				                ctx.restore();
+				            }
+				        }
+				        
+				        const particleSystem = new ParticleSystem();
+				        function animate() {
+				            requestAnimationFrame(animate);
+				            particleSystem.update();
+				            particleSystem.draw();
+				        }
+				        animate();
+				    </script>
+				</body>
+				</html>
